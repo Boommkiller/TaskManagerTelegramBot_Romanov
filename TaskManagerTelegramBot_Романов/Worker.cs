@@ -173,11 +173,35 @@ public class Worker : BackgroundService
         Console.WriteLine("Ошибка: " + exception.Message);
     }
 
+    public async void Tick(object obj)
+    {
+        string TimeNow = DateTime.Now.ToString("HH:mm dd.MM.yyyy");
+        foreach (Users User in Users)
+        {
+            for (int i = 0; i < User.Events.Count; i++)
+            {
+                if (User.Events[i].Time.ToString("HH:mm dd.MM.yyyy") != TimeNow) continue;
+
+                await TelegramBotClient.SendMessage(
+                    User.IdUser,
+                    "Напоминание: " + User.Events[i].Message
+                );
+
+                User.Events.Remove(User.Events[i]);
+            }
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(1000, stoppingToken);
-        }
+        TelegramBotClient = new TelegramBotClient(Token);
+        TelegramBotClient.StartReceiving(
+            HandleUpdateAsync,
+            HandleErrorAsync,
+            null,
+            new CancellationTokenSource().Token
+            );
+        TimerCallback TimerCalback = new TimerCallback(Tick);
+        Timer = new Timer(TimerCalback, 0, 0, 60 * 1000);
     }
 }
